@@ -13,8 +13,10 @@ concurrency:
 jobs:
   publish:
     runs-on: windows-2025
+    permissions:
+      contents: write
     env:
-      DOWNLOAD_REPOSITORY: iAmChump/NullGlyph-Downloads
+      DOWNLOAD_REPOSITORY: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,6 +37,6 @@ jobs:
       - name: Publish installer and update manifest
         shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.NULLGLYPH_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           ./installer/Publish-Update.ps1 -Repository $env:DOWNLOAD_REPOSITORY -Tag $env:GITHUB_REF_NAME

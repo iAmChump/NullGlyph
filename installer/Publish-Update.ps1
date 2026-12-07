@@ -35,7 +35,7 @@ if ($latest.StatusCode -eq 200) {
     throw "GitHub returned HTTP $($latest.StatusCode) while checking the latest release."
 }
 
-if (!$env:GH_TOKEN) { throw 'Set NULLGLYPH_RELEASE_TOKEN in the private source repository Actions secrets.' }
+if (!$env:GH_TOKEN) { throw 'The release job needs its GitHub Actions token with Contents: write.' }
 $visibility = gh repo view $Repository --json visibility --jq '.visibility'
 if ($LASTEXITCODE -ne 0 -or $visibility -ne 'PUBLIC') {
     throw 'The installer destination must be the public downloads repository.'

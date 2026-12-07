@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>1.3.0</Version>
+    <Version>1.3.1</Version>
     <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
@@ -9,7 +9,7 @@
     <Nullable>enable</Nullable>
     <PlatformTarget>x64</PlatformTarget>
     <ApplicationIcon>NullGlyph.ico</ApplicationIcon>
-    <UpdateManifestUrl Condition="'$(UpdateManifestUrl)' == ''">https://github.com/iAmChump/NullGlyph-Downloads/releases/latest/download/latest.json</UpdateManifestUrl>
+    <UpdateManifestUrl Condition="'$(UpdateManifestUrl)' == ''">https://github.com/iAmChump/NullGlyph/releases/latest/download/latest.json</UpdateManifestUrl>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="UpdateManifestUrl" Value="$(UpdateManifestUrl)" Condition="'$(UpdateManifestUrl)' != ''" />

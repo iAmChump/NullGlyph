@@ -33,7 +33,9 @@ set "NULLGLYPH_VERSION_SOURCE=%NULLGLYPH_PAYLOAD%\InstallerVersion.cs"
 >> "%NULLGLYPH_VERSION_SOURCE%" echo [assembly: AssemblyInformationalVersion^("%NULLGLYPH_VERSION%"^)]
 
 set "NULLGLYPH_NOTICES=%NULLGLYPH_PAYLOAD%\THIRD-PARTY-NOTICES.txt"
-> "%NULLGLYPH_NOTICES%" echo NullGlyph third-party notices
+> "%NULLGLYPH_NOTICES%" type "%NULLGLYPH_PROJECT%\LICENSE"
+>> "%NULLGLYPH_NOTICES%" echo.
+>> "%NULLGLYPH_NOTICES%" echo NullGlyph third-party notices
 >> "%NULLGLYPH_NOTICES%" echo Installer emoji artwork: preview frames from Google's Animated Noto Emoji ^(CC BY 4.0^).
 >> "%NULLGLYPH_NOTICES%" echo Cropped from the included Animated Noto GIFs. See noto-animated below for source and license.
 for %%L in ("%NULLGLYPH_PROJECT%\app\licenses\*.txt") do (

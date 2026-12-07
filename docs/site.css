@@ -1,0 +1,56 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  color: #f6effb;
+  background: #100b17;
+  --muted: #bdaccd;
+  --violet: #dbb2ff;
+  --line: #422c58;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(ellipse at 75% 18%, #412066 0%, transparent 38%), #100b17; }
+a { color: var(--violet); }
+a:hover { color: #f4dfff; }
+a:focus-visible { outline: 2px solid #f0c4ff; outline-offset: 4px; }
+.skip { position: absolute; z-index: 5; background: #2b1841; padding: .6rem .8rem; transform: translateY(-150%); }
+.skip:focus { transform: translateY(0); }
+.top, main, footer { width: min(1120px, 100% - 44px); margin-inline: auto; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.2rem 0; border-bottom: 1px solid var(--line); }
+.top nav, footer div { display: flex; gap: clamp(.8rem, 3vw, 1.8rem); }
+.top a, footer a { text-decoration: none; }
+.top nav a, footer { color: var(--muted); font-size: .9rem; }
+.brand { display: inline-flex; align-items: center; color: #f6effb; font-weight: 750; font-size: 1.15rem; }
+.brand > span:last-child { color: var(--violet); }
+.mark { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; margin-right: .6rem; color: var(--violet); background: #301b47; border: 1px solid #69468c; border-radius: .6rem; font: .9rem Consolas, monospace; }
+.hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(2rem, 7vw, 6rem); align-items: center; padding: clamp(3rem, 7vw, 7rem) 0 3rem; }
+.eyebrow { color: var(--violet); font: .76rem Consolas, monospace; letter-spacing: .16em; }
+h1, h2, p, figure { margin: 0; }
+h1 { font-size: clamp(3rem, 8vw, 6.4rem); line-height: .99; letter-spacing: -.075em; margin: .75rem 0 1.2rem; }
+h1 em { color: var(--violet); font-style: normal; }
+.intro { max-width: 33rem; color: #d8c9e5; font-size: clamp(1rem, 1vw + .55rem, 1.2rem); line-height: 1.65; }
+.actions { display: flex; gap: .65rem; flex-wrap: wrap; margin: 1.65rem 0 .7rem; }
+.button { display: inline-flex; align-items: center; gap: .85rem; padding: .78rem 1rem; color: #f4e6fa; background: #211330; border: 1px solid #594174; border-radius: .65rem; font-weight: 650; text-decoration: none; }
+.button:hover { border-color: #dca7ff; }
+.primary { color: #1b0c29; background: linear-gradient(105deg, #dcb2ff, #eea5e6); border-color: #efc6ff; }
+.primary:hover { color: #1b0c29; background: #f2d7ff; }
+.meta, figcaption { color: var(--muted); font-size: .84rem; line-height: 1.6; }
+img { display: block; max-width: 100%; height: auto; border-radius: 1rem; }
+.hero-shot img { width: min(100%, 360px); margin-inline: auto; box-shadow: 0 28px 74px #000a, 0 0 46px #834cef37; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: .85rem; margin: .5rem 0 4rem; }
+.cards article { border: 1px solid var(--line); background: linear-gradient(140deg, #271837, #160f20 80%); border-radius: .9rem; padding: 1.3rem; }
+.cards span { display: inline-grid; place-items: center; width: 2rem; height: 2rem; background: #452657; border-radius: .55rem; color: var(--violet); font-size: 1.3rem; }
+.cards h2 { font-size: 1.05rem; margin: .8rem 0 .4rem; }
+.cards p, ol { color: var(--muted); line-height: 1.6; }
+.install { display: grid; grid-template-columns: .8fr 1.2fr; gap: 2rem; align-items: center; padding: 2.5rem 0 3.2rem; border-top: 1px solid var(--line); }
+.install h2 { font-size: clamp(1.75rem, 4vw, 2.7rem); letter-spacing: -.045em; }
+ol { padding-left: 1.25rem; }
+li { padding-left: .25rem; margin: .55rem 0; }
+li::marker { color: var(--violet); font-weight: 650; }
+.setup-shot img { border: 1px solid #563c71; }
+figcaption { margin-top: .5rem; }
+footer { border-top: 1px solid var(--line); padding: 1.2rem 0 1.8rem; display: flex; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+@media (max-width: 750px) {
+  .hero, .install { grid-template-columns: 1fr; }
+  .hero-shot img { margin-inline: 0; }
+  .cards { grid-template-columns: 1fr; margin-bottom: 2rem; }
+}

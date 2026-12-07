@@ -8,7 +8,7 @@ if errorlevel 1 (
 )
 git remote get-url origin >nul 2>&1
 if errorlevel 1 (
-    echo Configure origin to the private NullGlyph source repository.
+    echo Configure origin to the NullGlyph source repository.
     exit /b 1
 )
 for /f "delims=" %%L in ('git status --porcelain') do (
