@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en" data-theme="violet">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>NullGlyph</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="titlebar">
+      <div class="identity" id="dragbar">
+        <svg viewBox="0 0 32 32" class="mark" aria-hidden="true"><path d="M11 8 5 16l6 8m10-16 6 8-6 8"></path><path class="slash" d="m18 8-4 16"></path></svg>
+        <h1>Null<span>Glyph</span></h1>
+      </div>
+      <div class="window-controls">
+        <button class="icon-button theme-trigger" id="theme" aria-label="Choose theme" aria-expanded="false" aria-controls="themes">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18h1.4a2 2 0 0 0 1.3-3.5 1.25 1.25 0 0 1 .8-2.2h2.2A3.3 3.3 0 0 0 21 12a9 9 0 0 0-9-9Z"></path><path d="M7.8 11h.1m2.3-4h.1m4.5 0h.1m3 3.2h.1"></path></svg>
+        </button>
+        <div class="theme-menu" id="themes" aria-label="Theme" hidden>
+          <button data-theme-choice="violet" aria-pressed="true"><span class="theme-swatch"></span>Neon Purple</button>
+          <button data-theme-choice="cyan" aria-pressed="false"><span class="theme-swatch"></span>Ghost Cyan</button>
+          <button data-theme-choice="green" aria-pressed="false"><span class="theme-swatch"></span>Terminal Green</button>
+          <button data-theme-choice="crimson" aria-pressed="false"><span class="theme-swatch"></span>Neon Crimson</button>
+        </div>
+        <button class="icon-button" id="minimize" aria-label="Minimize to tray"><svg viewBox="0 0 24 24"><path d="M5 12h14"></path></svg></button>
+        <button class="icon-button quit" id="close" aria-label="Close NullGlyph"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"></path></svg></button>
+      </div>
+    </header>
+    <section id="update-banner" class="update-banner" aria-label="NullGlyph update" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 15v5h14v-5"/></svg>
+      <div class="update-copy" role="status">
+        <strong id="update-title">Update available</strong>
+        <span id="update-status">Install the latest version when you’re ready.</span>
+      </div>
+      <button id="update-install" type="button">Install</button>
+      <button id="update-later" type="button" aria-label="Remind me later">Later</button>
+    </section>
+    <section class="tools" aria-label="Icon search">
+      <div class="modes" id="contexts" role="group" aria-label="Search context">
+        <button data-context="all" aria-pressed="true">All</button>
+        <button data-context="development" aria-pressed="false">Development</button>
+        <button class="brand-tab" data-context="discord" data-brand="Discord" aria-label="Discord" aria-pressed="false">Discord</button>
+        <button class="brand-tab" data-context="messenger" data-brand="Messenger" aria-label="Messenger" aria-pressed="false">Messenger</button>
+        <button class="brand-tab" data-context="whatsapp" data-brand="WhatsApp" aria-label="WhatsApp" aria-pressed="false">WhatsApp</button>
+      </div>
+      <label class="search">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.8"></circle><path d="m15 15 4 4"></path></svg>
+        <input type="search" id="query" placeholder="Search general-use assets..." autocomplete="off" spellcheck="false" aria-label="Search the selected context">
+        <button class="icon-button reset" type="button" id="clear" aria-label="Clear search" hidden>×</button>
+        <kbd id="shortcut">Ctrl K</kbd>
+      </label>
+      <div class="scope-line">
+        <div class="platforms" id="types" role="group" aria-label="Asset type"></div>
+        <button class="text-button" id="saved-only" aria-pressed="false" type="button">Saved</button>
+      </div>
+      <div class="results-line">
+        <span id="count" role="status">Reading local packs…</span>
+        <div class="browse-actions">
+          <button class="text-button" id="filter" type="button" aria-expanded="false" aria-controls="sources"><span id="filter-label">All sources</span><span aria-hidden="true">⌄</span></button>
+          <button class="text-button" id="emoji-range" type="button" aria-label="Include all Unicode emoji" aria-pressed="false" hidden>Common emoji</button>
+          <button class="text-button" id="category-toggle" type="button" aria-expanded="false" aria-controls="category-menu" hidden>All categories</button>
+          <button class="text-button" id="view-toggle" type="button" aria-expanded="false" aria-controls="view-menu" hidden>View: All</button>
+        </div>
+        <div class="source-menu" id="sources" hidden></div>
+        <div class="source-menu browse-menu" id="view-menu" aria-label="Browse view" hidden>
+          <button data-view="all" aria-pressed="true">All</button>
+          <button data-view="alphabet" aria-pressed="false">Alphabetical A–Z</button>
+          <button data-view="categories" aria-pressed="false">Categories</button>
+        </div>
+        <div class="source-menu browse-menu" id="category-menu" aria-label="Category" hidden></div>
+      </div>
+      <button id="discord-suggestion" class="text-button scope-suggestion" type="button" hidden></button>
+    </section>
+    <div class="viewport" id="viewport" aria-label="Matching glyphs">
+      <div class="tiles" id="tiles"></div>
+      <div class="empty" id="empty" hidden></div>
+    </div>
+    <section class="inspector" id="inspector" aria-label="Selected glyph" hidden>
+      <div class="selected-art" id="selected-art" aria-hidden="true"></div>
+      <div class="selection">
+        <h2 id="glyph-name"></h2>
+        <p id="glyph-use"></p>
+        <p id="glyph-source"></p>
+        <div class="actions">
+          <button id="copy" class="primary">Copy SVG</button>
+          <button id="copy-link" hidden>Copy link</button>
+          <button id="copy-credit" hidden>Copy credit</button>
+          <button id="save-gif" hidden>Save GIF</button>
+          <button id="save-svg">SVG</button>
+          <button id="save-png">PNG</button>
+          <button id="favorite" class="star" aria-label="Save to favorites" aria-pressed="false">☆</button>
+        </div>
+      </div>
+      <button class="icon-button dismiss" id="dismiss" aria-label="Close preview">×</button>
+    </section>
+    <dialog class="export-dialog" id="export-dialog" aria-labelledby="export-title">
+      <form id="export-form" novalidate>
+        <div class="export-heading">
+          <div><h2 id="export-title">Export asset</h2><p id="export-glyph"></p></div>
+          <button id="export-close" type="button" class="text-button" aria-label="Close export">×</button>
+        </div>
+        <div class="export-formats" id="export-formats" role="group" aria-label="File format">
+          <button type="button" data-export-format="svg" aria-pressed="true">SVG</button>
+          <button type="button" data-export-format="png" aria-pressed="false">PNG</button>
+        </div>
+        <div class="export-field">
+          <div class="size-heading"><span>Size</span><output id="export-dimensions"></output></div>
+          <div class="export-sizes" id="export-sizes" role="group" aria-label="Size presets"></div>
+          <label id="export-custom-field" class="export-field" hidden>Longest edge (px)
+            <input type="text" id="export-custom" inputmode="numeric" maxlength="4" autocomplete="off">
+          </label>
+        </div>
+        <label class="export-field" for="export-name">Filename</label>
+        <div class="export-filename"><input type="text" id="export-name" maxlength="160" autocomplete="off"><span id="export-extension"></span></div>
+        <label class="export-field" for="export-folder">Destination folder</label>
+        <input type="text" id="export-folder" maxlength="1024" autocomplete="off" spellcheck="false"
+               placeholder="Documents → NullGlyph Exports" aria-describedby="export-folder-help">
+        <div id="export-folder-help">Paste the full path to an existing project folder.</div>
+        <div class="export-footer">
+          <button type="button" class="text-button" id="export-default">Use default folder</button>
+          <button type="submit" class="export-save" id="export-submit">Save file</button>
+        </div>
+        <output id="export-error" role="status" hidden></output>
+      </form>
+    </dialog>
+    <div class="copy-toast" id="copy-toast" role="status" aria-live="polite" hidden>
+      <span class="copy-check" aria-hidden="true">✓</span>
+      <div><strong id="copy-toast-title"></strong><span id="copy-toast-detail"></span></div>
+    </div>
+    <footer>
+      <output id="notice" role="status">Offline library</output>
+      <div class="footer-actions">
+        <button class="text-button" id="auto-paste" type="button" aria-pressed="false">Auto-paste off</button>
+        <button class="text-button" id="exports">Exports ↗</button>
+      </div>
+      <span class="resize" id="resize" aria-hidden="true"></span>
+    </footer>
+  </main>
+</body>
+</html>

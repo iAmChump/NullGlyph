@@ -1,0 +1,40 @@
+name: Publish NullGlyph
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nullglyph-public-releases
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: windows-2025
+    env:
+      DOWNLOAD_REPOSITORY: iAmChump/NullGlyph-Downloads
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build versioned Windows installer
+        shell: pwsh
+        run: |
+          $version = (dotnet msbuild NullGlyph.csproj -nologo -getProperty:Version).Trim()
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$' -or $env:GITHUB_REF_NAME -cne "v$version") {
+              throw 'The release tag must match the three-part Version in NullGlyph.csproj.'
+          }
+          $env:UpdateManifestUrl = "https://github.com/$env:DOWNLOAD_REPOSITORY/releases/latest/download/latest.json"
+          & .\installer\Build-Installer.cmd
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish installer and update manifest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.NULLGLYPH_RELEASE_TOKEN }}
+        run: |
+          ./installer/Publish-Update.ps1 -Repository $env:DOWNLOAD_REPOSITORY -Tag $env:GITHUB_REF_NAME
