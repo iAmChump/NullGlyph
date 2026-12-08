@@ -41,7 +41,8 @@
   <edge:WebView2CompositionControl x:Name="Browser" DefaultBackgroundColor="Transparent" />
   <Border x:Name="StartupBackdrop" Background="#ED0C0816" BorderBrush="#4CB675EF" BorderThickness="1" CornerRadius="18" />
   <StackPanel x:Name="Startup" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560">
-   <TextBlock Text="NullGlyph" FontFamily="Segoe UI" FontSize="32" Foreground="#C994FF" HorizontalAlignment="Center" />
+   <Image Width="54" Height="54" Margin="0,0,0,6" Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}" />
+   <TextBlock FontFamily="Segoe UI" FontSize="32" Foreground="#FFFFFF" HorizontalAlignment="Center">Null<Run Foreground="#E0BFFF">Glyph</Run></TextBlock>
    <TextBlock x:Name="StartupText" Text="Indexing the local icon library..." Margin="0,12,0,0"
               TextWrapping="Wrap" Foreground="#B6C3D3" TextAlignment="Center" />
    <TextBlock Margin="0,18,0,0" Foreground="#F79AAE" Text="Close" Cursor="Hand"

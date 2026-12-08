@@ -137,11 +137,8 @@
       <Border x:Name="TitleBar" Grid.Row="0" BorderBrush="#5A3E70" BorderThickness="0,0,0,1" Background="#211332" CornerRadius="20,20,0,0">
         <Grid Margin="22,0">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Border Width="30" Height="30" CornerRadius="8" Background="#38234F" BorderBrush="#946ABA" BorderThickness="1">
-              <Path Data="M 7,6 L 2,11 7,16 M 15,6 L 20,11 15,16 M 13,3 L 9,19" Stroke="#DAB2FF" StrokeThickness="1.7"
-                    Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" FontWeight="Bold" FontSize="18">Null<Run Foreground="#DAB2FF">Glyph</Run></TextBlock>
+            <Image Width="32" Height="32" Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}" />
+            <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" FontWeight="Bold" FontSize="18" Foreground="#FFFFFF">Null<Run Foreground="#E0BFFF">Glyph</Run></TextBlock>
             <TextBlock x:Name="VersionText" Margin="14,0,0,0" VerticalAlignment="Center" FontFamily="Consolas" Foreground="{StaticResource Muted}" FontSize="12"/>
           </StackPanel>
           <Button x:Name="CloseButton" Content="×" ToolTip="Close setup" AutomationProperties.Name="Close setup" HorizontalAlignment="Right"

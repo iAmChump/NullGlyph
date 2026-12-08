@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>NullGlyph fox</title>
+  <defs>
+    <linearGradient id="tile" x2=".85" y2="1">
+      <stop stop-color="#483075"/>
+      <stop offset="1" stop-color="#190c2b"/>
+    </linearGradient>
+    <linearGradient id="fur" x2=".74" y2="1">
+      <stop stop-color="#e0bfff"/>
+      <stop offset="1" stop-color="#9d60ec"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="122" height="122" rx="28" fill="url(#tile)" stroke="#a36cf2" stroke-width="3"/>
+  <path d="m24 22 26 15h28l26-15-2 51-15 24-23 13-23-13-15-24z" fill="url(#fur)" stroke="#e6ccff" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="m33 36 15 8-13 12zm62 0-15 8 13 12z" fill="#462575"/>
+  <path d="m30 72 22 4 12 13 12-13 22-4-16 25-18 9-18-9Z" fill="#f6e8ff"/>
+  <path d="m42 65 10 3m34-3-10 3" stroke="#2b1551" stroke-width="6" stroke-linecap="round"/>
+  <path d="M58 88h12l-6 6z" fill="#2b1551"/>
+</svg>

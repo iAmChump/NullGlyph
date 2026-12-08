@@ -1,0 +1,12 @@
+Streamline Free Vectors
+Artwork by Streamline, https://www.streamlinehq.com/
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Original archive:
+https://github.com/webalys-hq/streamline-vectors/tree/52d750c9ce051e51cb181b7a78932120c48541d0
+
+NullGlyph repackages the SVGs as a local catalog, normalizes viewboxes and
+internal SVG IDs, and makes monochrome ink inherit the current color.
+Artwork can be resized or rendered into other formats when exported.
+Third-party brand marks may be subject to separate trademark guidelines.

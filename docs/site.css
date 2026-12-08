@@ -19,9 +19,9 @@ a:focus-visible { outline: 2px solid #f0c4ff; outline-offset: 4px; }
 .top nav, footer div { display: flex; gap: clamp(.8rem, 3vw, 1.8rem); }
 .top a, footer a { text-decoration: none; }
 .top nav a, footer { color: var(--muted); font-size: .9rem; }
-.brand { display: inline-flex; align-items: center; color: #f6effb; font-weight: 750; font-size: 1.15rem; }
-.brand > span:last-child { color: var(--violet); }
-.mark { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; margin-right: .6rem; color: var(--violet); background: #301b47; border: 1px solid #69468c; border-radius: .6rem; font: .9rem Consolas, monospace; }
+.brand { display: inline-flex; align-items: center; color: #fff; font-weight: 750; font-size: 1.15rem; }
+.brand > span:last-child { color: #e0bfff; }
+.mark { width: 2.2rem; height: 2.2rem; margin-right: .6rem; border-radius: 0; }
 .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(2rem, 7vw, 6rem); align-items: center; padding: clamp(3rem, 7vw, 7rem) 0 3rem; }
 .eyebrow { color: var(--violet); font: .76rem Consolas, monospace; letter-spacing: .16em; }
 h1, h2, p, figure { margin: 0; }

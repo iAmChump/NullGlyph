@@ -41,6 +41,7 @@ internal sealed class InstallProfile
             case "tabler.json.gz":
             case "ph.json.gz":
             case "simple-icons.json.gz":
+            case "streamline.json.gz":
                 return (packs & Icons) != 0;
             case "openmoji.json.gz":
                 return (packs & SharedEmoji) != 0;

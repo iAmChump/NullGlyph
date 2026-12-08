@@ -1,6 +1,6 @@
 import { compareCategories, createEmojiIndex, indexArtworkCharacters, readCompressedJson } from './emoji.js';
 import { contextTypes, inContext, platformNames, resultKind, useLabel } from './contexts.js';
-import { exportDimensions, maximumEdge, presetSizes } from './export-size.js';
+import { exportDimensions, formatsByKind, maximumEdge, maximumIcoEdge, presetSizes, supportsExportSize } from './export-size.js';
 
 const $ = id => document.getElementById(id);
 const bridge = window.chrome?.webview;
@@ -38,6 +38,21 @@ const sources = [
   { id: 'twemoji', name: 'Twemoji', mode: 'emoji', site: 'https://github.com/jdecked/twemoji', credit: 'Twitter, Inc. and Twemoji contributors' },
   { id: 'openmoji', name: 'OpenMoji', mode: 'emoji', site: 'https://openmoji.org/', credit: 'OpenMoji contributors' }
 ];
+
+const streamlineFamilies = {
+  block: 'Block', core: 'Core', covid: 'Covid', cyber: 'Cyber', flex: 'Flex',
+  'freebies-freemojis': 'Free Emojis', freehand: 'Freehand', guidance: 'Guidance',
+  kameleon: 'Kameleon', logos: 'Logos', memes: 'Memes', 'nasty-icons': 'Nasty',
+  pixel: 'Pixel', plump: 'Plump', sharp: 'Sharp', stickies: 'Stickies', ultimate: 'Ultimate'
+};
+for (const [family, name] of Object.entries(streamlineFamilies)) {
+  sources.push({
+    id: 'streamline-' + family, name: 'Streamline ' + name, family,
+    mode: family === 'logos' ? 'logos' : 'icons', site: 'https://www.streamlinehq.com/',
+    credit: 'Streamline', licenseFile: 'streamline'
+  });
+}
+let streamlineCatalog;
 
 const animatedNoto = {
   id: 'noto-animated', name: 'Animated Noto Emoji', mode: 'stickers',
@@ -102,6 +117,9 @@ let context = 'all';
 let type = 'any';
 let installedPacks = 7;
 let sourceFilter = 'all';
+let streamlineStyle = '';
+let fileFormat = 'any';
+let fileSize = 'any';
 let commonOnly = true;
 let savedOnly = false;
 let suggestedType = 'stickers';
@@ -191,14 +209,23 @@ function svg(item, fill = '', dimensions = item) {
 }
 
 async function readPack(source, unicodeIndex) {
-  const pack = await readCompressedJson('packs/' + source.id + '.json.gz');
-  Object.assign(source, { license: source.id === 'simple-icons' ? 'Brand terms vary' : pack.info.license.title, licenseUrl: source.id === 'simple-icons' ? 'https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md' : pack.info.license.url });
+  let pack;
+  if (source.family) {
+    streamlineCatalog ??= readCompressedJson('packs/streamline.json.gz');
+    const { families } = await streamlineCatalog;
+    if (!families[source.family]) throw new Error('Missing Streamline family: ' + source.family);
+    pack = { icons: families[source.family] };
+    Object.assign(source, { license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/' });
+  } else {
+    pack = await readCompressedJson('packs/' + source.id + '.json.gz');
+    Object.assign(source, { license: source.id === 'simple-icons' ? 'Brand terms vary' : pack.info.license.title, licenseUrl: source.id === 'simple-icons' ? 'https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md' : pack.info.license.url });
+  }
   const related = new Map();
   for (const [alias, data] of Object.entries(pack.aliases || {})) {
     if (!related.has(data.parent)) related.set(data.parent, []);
     related.get(data.parent).push(alias);
   }
-  const characters = indexArtworkCharacters(pack, unicodeIndex);
+  const characters = source.family ? null : indexArtworkCharacters(pack, unicodeIndex);
   const category = new Map();
   for (const [name, names] of Object.entries(pack.categories || {})) {
     for (const item of names) category.set(item, name);
@@ -206,18 +233,19 @@ async function readPack(source, unicodeIndex) {
 
   const featured = new Map((examples[source.id] || []).map((name, position) => [name, position]));
   return Object.entries(pack.icons).map(([name, icon]) => {
-    const label = name.replaceAll('-', ' ');
+    const label = icon.label || name.replaceAll('-', ' ');
     const aliases = related.get(name) || [];
-    const standard = characters.get(name);
+    const standard = characters?.get(name);
     const unicode = standard?.unicode || '';
     const key = source.id + ':' + name;
     return {
-      key, name, label, source, unicode, standard, category: category.get(name) || standard?.category || 'Other', body: icon.body,
+      key, name, label, source, unicode, standard, style: icon.style,
+      category: category.get(name) || standard?.category || 'Other', body: icon.body,
       width: icon.width || pack.width || 24, height: icon.height || pack.height || 24,
       flipped: icon.hFlip || icon.vFlip, hFlip: icon.hFlip, vFlip: icon.vFlip,
       rotated: icon.rotate || 0,
       featured: featured.has(name) ? featured.get(name) : 1000,
-      searchable: clean([name, ...aliases, standard?.name || '', category.get(name) || '', source.name].join(' ')).replaceAll('-', ' ')
+      searchable: clean([name, ...aliases, standard?.name || '', category.get(name) || '', icon.keywords || '', source.name].join(' ')).replaceAll('-', ' ')
     };
   });
 }
@@ -280,14 +308,36 @@ function score(item, query, words) {
 }
 
 function currentBrowse() {
-  if (context === 'development' || (context === 'all' && type !== 'text')) return null;
+  if (context === 'development' || (context === 'all' && !['text', 'gifs'].includes(type))) return null;
   const key = context + ':' + type;
   if (!browse.has(key)) browse.set(key, { view: 'all', category: '' });
   return browse.get(key);
 }
 
 function hasSourceFilter() {
-  return context === 'development' || (context === 'all' && (type === 'icons' || type === 'logos'));
+  if (type === 'gifs') return true;
+  return context === 'development' || (context === 'all' && ['any', 'icons', 'logos'].includes(type) && Boolean(installedPacks & 1));
+}
+
+function inSelectedSource(item) {
+  if (!hasSourceFilter() || sourceFilter === 'all') return true;
+  return sourceFilter === 'streamline' ? Boolean(item.source.family) : item.source.id === sourceFilter;
+}
+
+function updateStreamlineStyles() {
+  const select = $('streamline-style');
+  select.replaceChildren(new Option('All styles', ''));
+  streamlineStyle = '';
+  if (sourceFilter.startsWith('streamline')) {
+    const styles = new Set();
+    for (const item of library) {
+      if (item.style && inContext(item, context, type, commonOnly) && inSelectedSource(item)) styles.add(item.style);
+    }
+    for (const style of [...styles].sort()) {
+      select.add(new Option(style[0].toUpperCase() + style.slice(1), style));
+    }
+  }
+  $('style-filter').hidden = select.options.length === 1;
 }
 
 function filterResults() {
@@ -299,7 +349,8 @@ function filterResults() {
   for (const item of library) {
     if (savedOnly && !favorites.has(item.key)) continue;
     if (!inContext(item, context, type, commonOnly)) continue;
-    if (hasSourceFilter() && sourceFilter !== 'all' && sourceFilter !== item.source.id) continue;
+    if (!inSelectedSource(item) || (streamlineStyle && item.style !== streamlineStyle)) continue;
+    if ((fileFormat !== 'any' || fileSize !== 'any') && !visibleExportFormats(item).length) continue;
     const points = score(item, query, words);
     if (points >= 0) ranked.push({ item, points });
   }
@@ -316,7 +367,7 @@ function filterResults() {
   $('tiles').replaceChildren();
   $('viewport').scrollTop = 0;
   rendered = 0;
-  const unit = type === 'text' ? ' emoji' : type === 'gifs' ? (filtered.length === 1 ? ' GIF' : ' GIFs') :
+  const unit = type === 'text' ? ' emoji' : type === 'gifs' || fileFormat === 'gif' ? (filtered.length === 1 ? ' GIF' : ' GIFs') :
     (type === 'stickers' || type === 'blob') ? (filtered.length === 1 ? ' sticker' : ' stickers') :
     (filtered.length === 1 ? ' result' : ' results');
   $('count').textContent = number.format(filtered.length) + unit;
@@ -330,16 +381,16 @@ function filterResults() {
 function suggestDiscord(query, words) {
   const button = $('discord-suggestion');
   button.hidden = true;
-  if (context !== 'all' || !query || savedOnly || !words.length) return;
-  const requestedGif = words.some(word => ['gif', 'gifs', 'animated', 'animation'].includes(word));
+  if (context !== 'all' || !query || savedOnly || !words.length || fileFormat !== 'any' || fileSize !== 'any') return;
+  if (type === 'gifs' || sourceFilter !== 'all' || words.some(word => ['gif', 'gifs', 'animated', 'animation'].includes(word))) return;
   const requestedSticker = words.some(word => ['sticker', 'stickers', 'blob', 'blobmoji'].includes(word));
   let candidate;
-  if (!filtered.length && !requestedGif && !requestedSticker) {
-    candidate = library.find(item => item.source.mode === 'stickers' && score(item, query, words) >= 40);
+  if (!filtered.length && !requestedSticker) {
+    candidate = library.find(item => resultKind(item) === 'png' && score(item, query, words) >= 40);
   }
-  if (!candidate && !requestedGif && !requestedSticker) return;
-  suggestedType = requestedGif || candidate?.gif ? 'gifs' : words.includes('blob') ? 'blob' : 'stickers';
-  button.textContent = 'Search Discord ' + (suggestedType === 'gifs' ? 'GIFs' : 'sticker images') + ' ↗';
+  if (!candidate && !requestedSticker) return;
+  suggestedType = words.includes('blob') ? 'blob' : 'stickers';
+  button.textContent = 'Search Discord sticker images ↗';
   button.hidden = false;
 }
 
@@ -399,7 +450,8 @@ function appendTiles() {
     button.className = 'tile';
     button.dataset.key = item.key;
     button.dataset.saved = favorites.has(item.key);
-    if (context === 'all' && type === 'any') button.dataset.kind = resultKind(item) === 'text' ? 'TEXT' : 'SVG';
+    if (fileFormat !== 'any') button.dataset.kind = fileFormat.toUpperCase();
+    else if (context === 'all' && type === 'any') button.dataset.kind = resultKind(item).toUpperCase();
     button.setAttribute('aria-pressed', item === current);
     button.setAttribute('aria-label', item.label + ', ' + item.source.name);
     renderArtwork(button, item);
@@ -414,7 +466,13 @@ function appendTiles() {
 
 function displaySources() {
   $('sources').replaceChildren();
-  for (const source of [{ id: 'all', name: 'All sources', license: '' }, ...sources.filter(source => source.license && ['icons', 'logos'].includes(source.mode) && (type === 'any' || type === source.mode))]) {
+  const available = type === 'gifs'
+    ? [animatedNoto, communityBlob].filter(source => library.some(item => item.source === source && item.gif))
+    : sources.filter(source => source.license && ['icons', 'logos'].includes(source.mode) &&
+        (type === 'any' || type === source.mode));
+  const choices = [{ id: 'all', name: 'All sources' }];
+  if (available.some(source => source.family)) choices.push({ id: 'streamline', name: 'All Streamline families', license: 'CC BY 4.0' });
+  for (const source of [...choices, ...available]) {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.source = source.id;
@@ -451,12 +509,15 @@ function select(item) {
   const kind = resultKind(item);
   $('glyph-use').textContent = useLabel(kind);
   $('copy').textContent = { gif: 'Copy GIF', png: 'Copy PNG', text: 'Copy emoji', svg: 'Copy SVG' }[kind];
-  $('save-svg').hidden = kind !== 'svg';
-  $('save-png').hidden = !['svg', 'png'].includes(kind);
+  $('copy-png').hidden = kind !== 'svg';
   $('copy-link').hidden = item.source.id !== 'noto-animated';
   $('copy-credit').hidden = kind !== 'gif';
-  $('save-gif').hidden = kind !== 'gif';
   updateFavorite();
+}
+
+function visibleExportFormats(item) {
+  return formatsByKind[resultKind(item)].filter(format =>
+    (fileFormat === 'any' || fileFormat === format) && supportsExportSize(format, fileSize, item.width, item.height));
 }
 
 function updateFavorite() {
@@ -469,16 +530,17 @@ function updateFavorite() {
 }
 
 function readLicense(source) {
-  if (!licenseCache.has(source.id)) {
-    licenseCache.set(source.id, fetch('licenses/' + source.id + '.txt').then(response => {
+  const id = source.licenseFile || source.id;
+  if (!licenseCache.has(id)) {
+    licenseCache.set(id, fetch('licenses/' + id + '.txt').then(response => {
       if (!response.ok) throw new Error('License notice could not be read');
       return response.text();
     }).catch(error => {
-      licenseCache.delete(source.id);
+      licenseCache.delete(id);
       throw error;
     }));
   }
-  return licenseCache.get(source.id);
+  return licenseCache.get(id);
 }
 
 async function getCredits(item) {
@@ -488,22 +550,28 @@ async function getCredits(item) {
     'License terms: ' + licenseUrl,
     item.source === communityBlob
       ? (item.gif ? 'Changes: converted from WebP to GIF and resized.' : 'Changes: copied or exported as PNG from the original WebP.')
-      : item.gif ? 'Changes: resized to fit within 160 by 160 pixels.' : 'Source index: https://github.com/iconify/icon-sets',
-    item.source.id === 'simple-icons' ? 'Brand logos may be subject to trademark guidelines.' : ''
+      : item.gif ? 'Changes: resized to fit within 160 by 160 pixels.'
+      : item.source.family ? 'Source: https://github.com/webalys-hq/streamline-vectors'
+      : 'Source index: https://github.com/iconify/icon-sets',
+    item.source.mode === 'logos' ? 'Brand logos may be subject to trademark guidelines.' : ''
   ].filter(Boolean).join('\r\n') + '\r\n\r\n' + await readLicense(item.source);
 }
 
-function openIconExport(format) {
+function openIconExport() {
   const item = current;
   if (!item) return;
-  const developmentAsset = resultKind(item) === 'svg';
-  exportSession = { item, developmentAsset, format, selectedSize: format === 'svg' ? 'native' : '256',
-    width: item.width, height: item.height, request: null };
+  const [format] = visibleExportFormats(item);
+  if (!format) return;
+  const selectedSize = fileSize === 'any' ? (format === 'svg' ? 'native' : '256') : fileSize;
+  const asset = item.source.id + '-' + item.name.replace(/[^a-z0-9-]/g, '-');
+  exportSession = { item, asset, format, selectedSize, width: item.width, height: item.height, request: null };
   $('export-glyph').textContent = item.label;
-  $('export-name').value = item.source.id + '-' + item.name.replace(/[^a-z0-9-]/g, '-');
-  $('export-folder').value = developmentAsset ? exportFolder : '';
+  const sizeSuffix = /^\d+$/.test(fileSize) ? '-' + fileSize + 'px' : '';
+  $('export-name').value = asset + sizeSuffix;
+  $('export-folder').value = exportFolder;
   $('export-custom').value = '';
   $('export-error').hidden = true;
+  showDownloadForm();
   buildSizePresets();
   refreshExportForm();
   $('export-dialog').showModal();
@@ -536,27 +604,44 @@ function requestedExportSize() {
   return exportSession.selectedSize === 'custom' ? $('export-custom').value.trim() : exportSession.selectedSize;
 }
 
+function requestedExportDimensions() {
+  const { format, width, height } = exportSession;
+  const size = requestedExportSize();
+  if (!supportsExportSize(format, size, width, height)) return null;
+  const dimensions = exportDimensions(width, height, size);
+  if (format === 'ico') {
+    const edge = Math.round(Math.max(dimensions.width, dimensions.height));
+    return { width: edge, height: edge };
+  }
+  return dimensions;
+}
+
 function refreshExportForm() {
   if (!exportSession) return;
-  const { format, selectedSize, width, height, developmentAsset, request } = exportSession;
-  $('export-formats').querySelector('[data-export-format="svg"]').hidden = !developmentAsset;
+  const { item, format, selectedSize, width, height, request } = exportSession;
+  const formats = formatsByKind[resultKind(item)];
   for (const button of $('export-formats').querySelectorAll('[data-export-format]')) {
+    button.hidden = !formats.includes(button.dataset.exportFormat);
     button.setAttribute('aria-pressed', button.dataset.exportFormat === format);
     button.disabled = Boolean(request);
   }
+  const hasSize = format !== 'txt' && format !== 'gif';
+  $('export-size-field').hidden = !hasSize;
   for (const button of $('export-sizes').querySelectorAll('[data-size]')) {
+    button.hidden = hasSize && button.dataset.size !== 'custom' &&
+      !supportsExportSize(format, button.dataset.size, width, height);
     button.setAttribute('aria-pressed', button.dataset.size === selectedSize);
     button.disabled = Boolean(request);
   }
-  const size = exportDimensions(width, height, requestedExportSize());
-  $('export-dimensions').textContent = size ? size.width + ' × ' + size.height + ' px' : 'Enter 1–' + maximumEdge + ' px';
+  const size = hasSize ? requestedExportDimensions() : null;
+  const limit = format === 'ico' ? maximumIcoEdge : maximumEdge;
+  $('export-dimensions').textContent = size ? size.width + ' × ' + size.height + ' px' : 'Enter 1–' + limit + ' px';
   $('export-extension').textContent = '.' + format;
   $('export-custom-field').hidden = selectedSize !== 'custom';
   for (const id of ['export-close', 'export-name', 'export-folder', 'export-custom', 'export-default']) {
     $(id).disabled = Boolean(request);
   }
-  $('export-submit').disabled = Boolean(request) || !size || !$('export-name').value.trim();
-  $('export-submit').textContent = request ? 'Saving…' : 'Save file';
+  $('export-submit').disabled = Boolean(request) || (hasSize && !size) || !$('export-name').value.trim();
 }
 
 function closeIconExport() {
@@ -566,36 +651,91 @@ function closeIconExport() {
 }
 
 function exportError(message) {
+  showDownloadForm();
+  refreshExportForm();
   $('export-error').textContent = message;
   $('export-error').hidden = false;
+  $('export-submit').focus();
+}
+
+function showDownloadForm() {
+  $('export-title').textContent = 'Download asset';
+  $('download-result').hidden = true;
+  $('export-form').hidden = false;
+}
+
+function setDownloadProgress(value, message) {
+  const track = $('download-track');
+  track.setAttribute('aria-valuenow', value);
+  track.firstElementChild.style.width = value + '%';
+  $('download-status').textContent = message;
+}
+
+function startDownloadProgress() {
+  $('export-title').textContent = 'Downloading…';
+  $('export-form').hidden = true;
+  $('download-footer').hidden = true;
+  $('download-folder').hidden = true;
+  setDownloadProgress(0, 'Preparing your asset…');
+  $('download-result').hidden = false;
+  $('download-status').focus();
+}
+
+async function finishDownload(result) {
+  const session = exportSession;
+  setDownloadProgress(100, 'Finishing download…');
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    await new Promise(resolve => setTimeout(resolve, 380));
+  }
+  session.request = null;
+  session.folder = result.folder;
+  exportFolder = result.root;
+  try { localStorage.setItem('nullglyph.exportFolder', exportFolder); } catch {}
+  $('export-title').textContent = 'Asset downloaded';
+  $('download-status').textContent = result.name;
+  $('download-folder').textContent = result.folder;
+  $('download-folder').hidden = false;
+  $('download-footer').hidden = false;
+  $('export-close').disabled = false;
+  $('download-open').focus();
 }
 
 async function saveIconExport(event) {
   event.preventDefault();
   const session = exportSession;
-  if (!session || session.request || !bridge) return;
+  if (!session || session.request) return;
+  if (!bridge) {
+    exportError('Downloads are available in the Windows app.');
+    return;
+  }
+  const { item, asset, format } = session;
   const size = requestedExportSize();
-  const dimensions = exportDimensions(session.width, session.height, size);
-  if (!dimensions) return;
+  const hasSize = format !== 'txt' && format !== 'gif';
+  const dimensions = hasSize ? requestedExportDimensions() : null;
+  if (hasSize && !dimensions) return;
   const request = String(++exportSerial);
   const name = $('export-name').value.trim();
   const folder = $('export-folder').value.trim();
   session.request = request;
   $('export-error').hidden = true;
   refreshExportForm();
+  startDownloadProgress();
   try {
-    const { item, format } = session;
-    const credit = await getCredits(item);
-    const content = format === 'svg' ? svg(item, '', dimensions) : await renderPng(item, '', size);
-    send('export', { request, name, folder, format, content, credit });
+    // Give the progress view a paint before rendering or writing the asset.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    setDownloadProgress(24, 'Preparing your asset…');
+    const credit = format === 'txt' ? '' : await getCredits(item);
+    const content = format === 'gif' ? '' : format === 'txt' ? item.unicode :
+      format === 'svg' ? svg(item, '', dimensions) : await renderPng(item, '', size, format === 'ico');
+    setDownloadProgress(68, 'Writing to your downloads folder…');
+    send('export', { request, asset, name, folder, format, content, credit, id: item.gif });
   } catch (error) {
     session.request = null;
-    refreshExportForm();
     exportError(error.message);
   }
 }
 
-async function renderPng(item, markup = '', size = 256) {
+async function renderPng(item, markup = '', size = 256, square = false) {
   const url = item.raster || URL.createObjectURL(new Blob([markup || svg(item, '#1d2638')], { type: 'image/svg+xml' }));
   try {
     const image = new Image();
@@ -606,13 +746,62 @@ async function renderPng(item, markup = '', size = 256) {
     const height = item.raster ? image.naturalHeight : item.height;
     const dimensions = exportDimensions(width, height, size);
     if (!dimensions) throw new Error('Choose a valid PNG size.');
-    canvas.width = dimensions.width;
-    canvas.height = dimensions.height;
-    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    const edge = Math.round(Math.max(dimensions.width, dimensions.height));
+    canvas.width = square ? edge : dimensions.width;
+    canvas.height = square ? edge : dimensions.height;
+    const left = Math.round((canvas.width - dimensions.width) / 2);
+    const top = Math.round((canvas.height - dimensions.height) / 2);
+    const drawWidth = square ? dimensions.width : canvas.width;
+    const drawHeight = square ? dimensions.height : canvas.height;
+    canvas.getContext('2d').drawImage(image, left, top, drawWidth, drawHeight);
     return canvas.toDataURL('image/png').split(',')[1];
   } finally {
     if (!item.raster) URL.revokeObjectURL(url);
   }
+}
+
+for (const size of presetSizes) {
+  const label = size === 'native' ? 'Native size' : size + ' px';
+  $('file-size').add(new Option(label, size));
+}
+$('file-format').addEventListener('change', () => {
+  fileFormat = $('file-format').value;
+  updateSizeFilter();
+  filterResults();
+});
+$('file-size').addEventListener('change', () => {
+  fileSize = $('file-size').value;
+  filterResults();
+});
+$('streamline-style').addEventListener('change', () => {
+  streamlineStyle = $('streamline-style').value;
+  filterResults();
+});
+
+function updateSizeFilter() {
+  const select = $('file-size');
+  const formats = fileFormat === 'any' ? Array.from($('file-format').options)
+    .filter(option => option.value !== 'any' && !option.disabled).map(option => option.value) : [fileFormat];
+  for (const option of select.options) {
+    option.disabled = option.value !== 'any' && !formats.some(format => supportsExportSize(format, option.value, 24, 24));
+  }
+  select.disabled = !Array.from(select.options).some(option => option.value !== 'any' && !option.disabled);
+  if (select.selectedOptions[0].disabled) fileSize = select.value = 'any';
+}
+
+function updateFormatFilter() {
+  if (!indexReady) return;
+  const available = new Set();
+  for (const item of library) {
+    if (!inContext(item, context, type, false) || !inSelectedSource(item)) continue;
+    for (const format of formatsByKind[resultKind(item)]) available.add(format);
+  }
+  const select = $('file-format');
+  for (const option of select.options) {
+    option.disabled = option.value !== 'any' && !available.has(option.value);
+  }
+  if (select.selectedOptions[0].disabled) fileFormat = select.value = 'any';
+  updateSizeFilter();
 }
 
 $('query').addEventListener('input', () => {
@@ -628,9 +817,11 @@ $('clear').addEventListener('click', () => {
 function chooseContext(next, nextType) {
   context = next;
   const choices = contextTypes(context).filter(([key]) => context !== 'all' ||
-    (key === 'text' ? installedPacks & 2 : key === 'icons' || key === 'logos' ? installedPacks & 1 : true));
+    (key === 'text' ? installedPacks & 2 : key === 'gifs' ? installedPacks & 4 :
+      key === 'icons' || key === 'logos' ? installedPacks & 1 : true));
   type = choices.some(([key]) => key === nextType) ? nextType : choices[0][0];
   sourceFilter = 'all';
+  updateStreamlineStyles();
   $('filter-label').textContent = 'All sources';
   $('query').placeholder = searchLabels[context];
   toggleSources(false);
@@ -649,6 +840,7 @@ function chooseContext(next, nextType) {
     $('types').append(button);
   }
   displaySources();
+  updateFormatFilter();
   filterResults();
 }
 
@@ -721,8 +913,9 @@ $('sources').addEventListener('click', event => {
   const choice = event.target.closest('[data-source]');
   if (!choice) return;
   sourceFilter = choice.dataset.source;
-  const source = sources.find(source => source.id === sourceFilter);
-  $('filter-label').textContent = source?.name || 'All sources';
+  $('filter-label').textContent = choice.firstChild.textContent;
+  updateStreamlineStyles();
+  updateFormatFilter();
   displaySources();
   toggleSources(false);
   $('filter').focus();
@@ -807,8 +1000,9 @@ async function copyAsset(item, quick = false) {
 async function copyImage(item, quick) {
   if (!item) return;
   try {
-    const content = await renderPng(item);
-    if (bridge) send('copyImage', { content, platform: 'Discord', quick });
+    const size = fileFormat === 'png' && fileSize !== 'any' ? fileSize : 256;
+    const content = await renderPng(item, '', size);
+    if (bridge) send('copyImage', { content, platform: platformNames[context], quick });
     else announce('Image copy is available in the Windows app');
   } catch {
     announce('This glyph could not be copied as PNG');
@@ -828,20 +1022,14 @@ $('copy-credit').addEventListener('click', () => {
     kind: 'credit'
   });
 });
-$('save-gif').addEventListener('click', async () => {
-  const item = current;
-  if (!item?.gif) return;
-  try {
-    const credit = await getCredits(item);
-    send('exportGif', { id: item.gif, name: item.source.id + '-' + item.label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, ''), credit });
-  } catch (error) {
-    announce(error.message);
-  }
-});
-$('save-svg').addEventListener('click', () => openIconExport('svg'));
-$('save-png').addEventListener('click', () => openIconExport('png'));
+$('copy-png').addEventListener('click', () => copyImage(current, false));
+$('download').addEventListener('click', openIconExport);
 $('export-form').addEventListener('submit', saveIconExport);
 $('export-close').addEventListener('click', closeIconExport);
+$('download-done').addEventListener('click', closeIconExport);
+$('download-open').addEventListener('click', () => {
+  if (exportSession?.folder) send('openExports', { folder: exportSession.folder });
+});
 $('export-dialog').addEventListener('cancel', event => {
   event.preventDefault();
   closeIconExport();
@@ -850,6 +1038,8 @@ $('export-formats').addEventListener('click', event => {
   const button = event.target.closest('[data-export-format]');
   if (!button || !exportSession) return;
   exportSession.format = button.dataset.exportFormat;
+  if (exportSession.format === 'ico' && exportSession.selectedSize !== 'custom' &&
+    !requestedExportDimensions()) exportSession.selectedSize = '256';
   refreshExportForm();
 });
 $('export-sizes').addEventListener('click', event => {
@@ -915,15 +1105,9 @@ bridge?.addEventListener('message', event => {
     if (focus && !busy) $('update-install').focus();
   }
   if (event.data?.type === 'iconExport' && event.data.request === exportSession?.request) {
-    exportSession.request = null;
-    if (event.data.ok) {
-      if (exportSession.developmentAsset) {
-        exportFolder = event.data.folder || '';
-        try { localStorage.setItem('nullglyph.exportFolder', exportFolder); } catch {}
-      }
-      closeIconExport();
-    } else {
-      refreshExportForm();
+    if (event.data.ok) finishDownload(event.data);
+    else {
+      exportSession.request = null;
       exportError(event.data.message);
     }
   }
@@ -944,7 +1128,7 @@ async function start() {
   const hasIcons = Boolean(installedPacks & 1);
   const hasSharedEmoji = Boolean(installedPacks & 2);
   const hasDiscord = Boolean(installedPacks & 4);
-  const available = { all: hasIcons || hasSharedEmoji, development: hasIcons, discord: hasDiscord,
+  const available = { all: hasIcons || hasSharedEmoji || hasDiscord, development: hasIcons, discord: hasDiscord,
     messenger: hasSharedEmoji, whatsapp: hasSharedEmoji };
   for (const tab of $('contexts').querySelectorAll('[data-context]')) {
     tab.hidden = !available[tab.dataset.context];

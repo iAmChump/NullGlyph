@@ -24,7 +24,7 @@ try {
     if (Test-Path -LiteralPath $profile -PathType Leaf) { Remove-Item -LiteralPath $profile -Force }
     $packDirectory = Join-Path $directory 'packs'
     if (Test-Path -LiteralPath $packDirectory -PathType Container) {
-        foreach ($file in @('lucide.json.gz', 'tabler.json.gz', 'ph.json.gz', 'simple-icons.json.gz',
+        foreach ($file in @('lucide.json.gz', 'tabler.json.gz', 'ph.json.gz', 'simple-icons.json.gz', 'streamline.json.gz',
             'openmoji.json.gz', 'unicode-emoji.json.gz', 'twemoji.json.gz', 'fluent-emoji-flat.json.gz',
             'noto-animated.json', 'noto-animated.zip', 'blob-community.json', 'blob-community.zip')) {
             $asset = Join-Path $packDirectory $file

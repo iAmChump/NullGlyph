@@ -61,6 +61,7 @@ public partial class MainWindow : Window
             Text = "NullGlyph — click to restore",
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? System.Drawing.SystemIcons.Application
         };
+        Icon = Imaging.CreateBitmapSourceFromHIcon(tray.Icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
         tray.MouseUp += (_, args) => Dispatcher.Invoke(() =>
         {
             if (args.Button == Forms.MouseButtons.Right)
@@ -142,6 +143,7 @@ public partial class MainWindow : Window
             ".gif" => "image/gif",
             ".webp" => "image/webp",
             ".png" => "image/png",
+            ".svg" => "image/svg+xml",
             ".gz" => "application/gzip",
             ".txt" => "text/plain; charset=utf-8",
             _ => "application/octet-stream"
@@ -268,11 +270,9 @@ public partial class MainWindow : Window
                     if (!CopyGif(data)) break;
                     ReplyCopy(data, "Animated GIF", "GIF file copied. Paste it as an attachment in Discord.");
                     break;
-                case "exportGif":
-                    ExportGif(data);
-                    break;
                 case "export":
-                    HandleIconExport(data);
+                    ReadBounded(data, "request", 64);
+                    _ = HandleIconExportAsync(data.Clone());
                     break;
                 case "openExports":
                     Open(ResolveExportFolder(ReadOptional(data, "folder", 1024)));
@@ -280,7 +280,7 @@ public partial class MainWindow : Window
                 case "upstream":
                     var address = ReadBounded(data, "url", 500);
                     if (Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&
-                        uri.IsDefaultPort && uri.Host is "lucide.dev" or "tabler.io" or "phosphoricons.com" or "simpleicons.org" or "openmoji.org" or "github.com" or "googlefonts.github.io" or "blobs.gg")
+                        uri.IsDefaultPort && uri.Host is "lucide.dev" or "tabler.io" or "phosphoricons.com" or "simpleicons.org" or "openmoji.org" or "github.com" or "googlefonts.github.io" or "blobs.gg" or "www.streamlinehq.com")
                     {
                         if (uri.Host == "github.com" && uri.AbsolutePath is not ("/jdecked/twemoji" or "/microsoft/fluentui-emoji"))
                             break;
@@ -374,18 +374,9 @@ public partial class MainWindow : Window
         return TryWriteClipboard(() => Clipboard.SetFileDropList(new StringCollection { path }));
     }
 
-    private void ExportGif(JsonElement data)
+    private static string ExportName(JsonElement data, string field)
     {
-        var bytes = GetGif(data, out _);
-        Directory.CreateDirectory(Exports);
-        var path = AssetFiles.WriteUnique(Exports, ExportName(data), ".gif", bytes);
-        File.WriteAllText(path + ".credits.txt", ReadBounded(data, "credit", 60_000));
-        Reply($"Exported {Path.GetFileName(path)}");
-    }
-
-    private static string ExportName(JsonElement data)
-    {
-        var name = ReadBounded(data, "name", 160).Trim();
+        var name = ReadBounded(data, field, 160).Trim();
         if (name.Length == 0 || !char.IsAsciiLetterOrDigit(name[0]) ||
             name.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or ' ')))
             throw new InvalidDataException("Enter a filename using letters, numbers, spaces, dashes, or underscores.");
@@ -408,31 +399,44 @@ public partial class MainWindow : Window
         return fullPath;
     }
 
-    private void HandleIconExport(JsonElement data)
+    private async Task HandleIconExportAsync(JsonElement data)
     {
         var request = ReadBounded(data, "request", 64);
         try
         {
-            var name = ExportName(data);
-            var format = data.GetProperty("format").GetString();
-            var credit = ReadBounded(data, "credit", 60_000);
-            byte[] bytes = format switch
+            var asset = ExportName(data, "asset");
+            var name = ExportName(data, "name");
+            var format = ReadBounded(data, "format", 3);
+            var specified = ReadOptional(data, "folder", 1024).Trim().Trim('"').Trim();
+            // Keep reads from the shared animation archive on the same thread as WebView image requests.
+            var gif = format == "gif" ? GetGif(data, out _) : null;
+            var (root, path) = await Task.Run(() =>
             {
-                "svg" => Encoding.UTF8.GetBytes(AssetFiles.SvgWithCredits(ReadBounded(data, "content", 500_000), credit)),
-                "png" => AssetFiles.PngWithCredits(Convert.FromBase64String(ReadBounded(data, "content", 24_000_000)), credit),
-                _ => throw new InvalidDataException("Choose SVG or PNG.")
-            };
-            var specified = ReadOptional(data, "folder", 1024);
-            var folder = ResolveExportFolder(specified);
-            var path = AssetFiles.WriteUnique(folder, name, "." + format, bytes);
-            var message = $"Saved {Path.GetFileName(path)}";
+                var credit = ReadBounded(data, "credit", 60_000);
+                byte[] bytes = format switch
+                {
+                    "svg" => Encoding.UTF8.GetBytes(AssetFiles.SvgWithCredits(ReadBounded(data, "content", 500_000), credit)),
+                    "png" => AssetFiles.PngWithCredits(Convert.FromBase64String(ReadBounded(data, "content", 24_000_000)), credit),
+                    "ico" => AssetFiles.IcoWithCredits(Convert.FromBase64String(ReadBounded(data, "content", 1_000_000)), credit),
+                    "txt" => Encoding.UTF8.GetBytes(ReadBounded(data, "content", 1024)),
+                    "gif" => gif!,
+                    _ => throw new InvalidDataException("Choose SVG, PNG, ICO, TXT, or GIF.")
+                };
+                var destination = ResolveExportFolder(specified);
+                var downloaded = AssetFiles.WriteDownload(destination, asset, format, name, bytes,
+                    format == "gif" ? Encoding.UTF8.GetBytes(credit) : null);
+                return (destination, downloaded);
+            });
+            if (windowClosed) return;
             Browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
             {
-                type = "iconExport", request, ok = true, folder = string.IsNullOrWhiteSpace(specified) ? "" : folder, message
+                type = "iconExport", request, ok = true, root = specified.Length == 0 ? "" : root,
+                folder = Path.GetDirectoryName(path), name = Path.GetFileName(path), message = $"Downloaded {Path.GetFileName(path)}"
             }));
         }
         catch (Exception error)
         {
+            if (windowClosed) return;
             Browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
             {
                 type = "iconExport", request, ok = false, message = error.Message

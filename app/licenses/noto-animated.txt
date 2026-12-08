@@ -1,5 +1,8 @@
 Animated Noto Emoji by Google. GIFs from the Google Fonts animation gallery, resized to fit within 160 by 160 pixels.
 https://googlefonts.github.io/noto-emoji-animation/
+The additional GIFs come from the Google Fonts Noto Emoji 17.0 distribution
+and were resized to fit within 144 by 144 pixels and re-encoded as GIFs.
+https://googlefonts.github.io/noto-emoji-files/?view=docs
 
 Attribution 4.0 International
 

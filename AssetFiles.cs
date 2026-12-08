@@ -43,6 +43,46 @@ internal static class AssetFiles
         return result;
     }
 
+    public static byte[] IcoWithCredits(byte[] png, string credit)
+    {
+        var image = PngWithCredits(png, credit);
+        var width = BinaryPrimitives.ReadUInt32BigEndian(image.AsSpan(16));
+        var height = BinaryPrimitives.ReadUInt32BigEndian(image.AsSpan(20));
+        if (width != height || width is < 1 or > 256)
+            throw new InvalidDataException("Choose a square icon size from 1 to 256 pixels.");
+
+        const int imageOffset = 22;
+        var ico = new byte[imageOffset + image.Length];
+        // ICONDIR followed by one ICONDIRENTRY. A zero dimension represents 256 pixels.
+        BinaryPrimitives.WriteUInt16LittleEndian(ico.AsSpan(2), 1); // Icon
+        BinaryPrimitives.WriteUInt16LittleEndian(ico.AsSpan(4), 1); // Image count
+        ico[6] = ico[7] = width == 256 ? (byte)0 : (byte)width;
+        BinaryPrimitives.WriteUInt16LittleEndian(ico.AsSpan(10), 1); // Color planes
+        BinaryPrimitives.WriteUInt16LittleEndian(ico.AsSpan(12), 32); // Bits per pixel
+        BinaryPrimitives.WriteUInt32LittleEndian(ico.AsSpan(14), (uint)image.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(ico.AsSpan(18), imageOffset);
+        image.CopyTo(ico.AsSpan(imageOffset));
+        return ico;
+    }
+
+    public static string WriteDownload(string root, string asset, string format, string name, byte[] bytes, byte[]? credits = null)
+    {
+        var folder = Path.Combine(root, asset, format.ToUpperInvariant());
+        Directory.CreateDirectory(folder);
+        var path = WriteUnique(folder, name, "." + format, bytes);
+        if (credits is null) return path;
+        try
+        {
+            WriteUnique(folder, Path.GetFileName(path), ".credits.txt", credits);
+            return path;
+        }
+        catch
+        {
+            File.Delete(path);
+            throw;
+        }
+    }
+
     public static string WriteUnique(string folder, string name, string extension, byte[] bytes)
     {
         var temporary = Path.Combine(folder, $".nullglyph-{Guid.NewGuid():N}.tmp");

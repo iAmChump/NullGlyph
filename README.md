@@ -1,7 +1,6 @@
 <div align="center">
 
-<h1>NullGlyph</h1>
-<p><strong>A compact Windows picker for icons, logos, emoji, and stickers.</strong></p>
+<h1><img src="docs/assets/nullglyph-banner.png" alt="NullGlyph. Icons, emoji, and stickers for Windows." width="1060"></h1>
 
 [![Download for Windows](https://img.shields.io/badge/Download-Windows_x64-863BE3?style=for-the-badge)](https://github.com/iAmChump/NullGlyph/releases/latest)
 [![Project website](https://img.shields.io/badge/Explore-NullGlyph-C895FF?style=for-the-badge)](https://iamchump.github.io/NullGlyph/)

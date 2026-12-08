@@ -1,7 +1,7 @@
 ﻿export const platformNames = { discord: 'Discord', messenger: 'Messenger', whatsapp: 'WhatsApp' };
 
 const generalTypes = [
-  ['any', 'All general assets'], ['icons', 'UI icons'], ['logos', 'Logos'], ['text', 'Text emoji']
+  ['any', 'All general assets'], ['icons', 'UI icons'], ['logos', 'Logos'], ['text', 'Text emoji'], ['gifs', 'GIFs']
 ];
 
 const developmentTypes = generalTypes.slice(0, 3).map(([key, label]) =>
@@ -28,6 +28,7 @@ export function inContext(item, context, type, commonOnly) {
   const kind = resultKind(item);
   if (context === 'all' || context === 'development') {
     if (kind === 'svg') return type === 'any' || type === item.source.mode;
+    if (context === 'all' && kind === 'gif') return type === 'any' || type === 'gifs';
     return context === 'all' && kind === 'text' && item.source.id === 'openmoji' &&
       (type === 'any' || type === 'text') && (!commonOnly || item.standard.common);
   }
@@ -44,6 +45,6 @@ export function inContext(item, context, type, commonOnly) {
 export function useLabel(kind) {
   if (kind === 'svg') return 'SVG · Design and code';
   if (kind === 'text') return 'Unicode · Pastes as text';
-  if (kind === 'gif') return 'GIF · Discord attachment';
+  if (kind === 'gif') return 'GIF · Animated image';
   return 'PNG · Discord image attachment';
 }

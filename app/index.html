@@ -12,7 +12,7 @@
   <main class="shell">
     <header class="titlebar">
       <div class="identity" id="dragbar">
-        <svg viewBox="0 0 32 32" class="mark" aria-hidden="true"><path d="M11 8 5 16l6 8m10-16 6 8-6 8"></path><path class="slash" d="m18 8-4 16"></path></svg>
+        <img src="brand/fox.svg" class="mark" width="32" height="32" alt="">
         <h1>Null<span>Glyph</span></h1>
       </div>
       <div class="window-controls">
@@ -56,6 +56,24 @@
         <div class="platforms" id="types" role="group" aria-label="Asset type"></div>
         <button class="text-button" id="saved-only" aria-pressed="false" type="button">Saved</button>
       </div>
+      <div class="variant-filters" aria-label="Export filters" role="group">
+        <label for="file-format">Format
+          <select id="file-format">
+            <option value="any">All formats</option>
+            <option value="svg">SVG vector</option>
+            <option value="png">PNG image</option>
+            <option value="ico">ICO icon</option>
+            <option value="txt">TXT document</option>
+            <option value="gif">GIF animation</option>
+          </select>
+        </label>
+        <label for="file-size">Size
+          <select id="file-size"><option value="any">Any size</option></select>
+        </label>
+        <label for="streamline-style" id="style-filter" hidden>Style
+          <select id="streamline-style"><option value="">All styles</option></select>
+        </label>
+      </div>
       <div class="results-line">
         <span id="count" role="status">Reading local packs…</span>
         <div class="browse-actions">
@@ -85,28 +103,35 @@
         <p id="glyph-use"></p>
         <p id="glyph-source"></p>
         <div class="actions">
-          <button id="copy" class="primary">Copy SVG</button>
+          <button id="copy" type="button">Copy SVG</button>
+          <button id="copy-png" type="button" hidden>Copy PNG</button>
           <button id="copy-link" hidden>Copy link</button>
           <button id="copy-credit" hidden>Copy credit</button>
-          <button id="save-gif" hidden>Save GIF</button>
-          <button id="save-svg">SVG</button>
-          <button id="save-png">PNG</button>
+          <button id="download" class="primary" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 19h14"/></svg>
+            Download
+          </button>
           <button id="favorite" class="star" aria-label="Save to favorites" aria-pressed="false">☆</button>
         </div>
       </div>
-      <button class="icon-button dismiss" id="dismiss" aria-label="Close preview">×</button>
+      <button class="icon-button dismiss" id="dismiss" type="button" aria-label="Close preview">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
     </section>
     <dialog class="export-dialog" id="export-dialog" aria-labelledby="export-title">
+      <div class="export-heading">
+        <div><h2 id="export-title">Download asset</h2><p id="export-glyph"></p></div>
+        <button id="export-close" type="button" class="text-button" aria-label="Close download">×</button>
+      </div>
       <form id="export-form" novalidate>
-        <div class="export-heading">
-          <div><h2 id="export-title">Export asset</h2><p id="export-glyph"></p></div>
-          <button id="export-close" type="button" class="text-button" aria-label="Close export">×</button>
-        </div>
         <div class="export-formats" id="export-formats" role="group" aria-label="File format">
           <button type="button" data-export-format="svg" aria-pressed="true">SVG</button>
           <button type="button" data-export-format="png" aria-pressed="false">PNG</button>
+          <button type="button" data-export-format="ico" aria-pressed="false">ICO</button>
+          <button type="button" data-export-format="txt" aria-pressed="false">TXT</button>
+          <button type="button" data-export-format="gif" aria-pressed="false">GIF</button>
         </div>
-        <div class="export-field">
+        <div class="export-field" id="export-size-field">
           <div class="size-heading"><span>Size</span><output id="export-dimensions"></output></div>
           <div class="export-sizes" id="export-sizes" role="group" aria-label="Size presets"></div>
           <label id="export-custom-field" class="export-field" hidden>Longest edge (px)
@@ -115,16 +140,26 @@
         </div>
         <label class="export-field" for="export-name">Filename</label>
         <div class="export-filename"><input type="text" id="export-name" maxlength="160" autocomplete="off"><span id="export-extension"></span></div>
-        <label class="export-field" for="export-folder">Destination folder</label>
+        <label class="export-field" for="export-folder">Download location</label>
         <input type="text" id="export-folder" maxlength="1024" autocomplete="off" spellcheck="false"
                placeholder="Documents → NullGlyph Exports" aria-describedby="export-folder-help">
-        <div id="export-folder-help">Paste the full path to an existing project folder.</div>
+        <div id="export-folder-help">Files are grouped by asset and format inside this folder.</div>
         <div class="export-footer">
           <button type="button" class="text-button" id="export-default">Use default folder</button>
-          <button type="submit" class="export-save" id="export-submit">Save file</button>
+          <button type="submit" class="export-save" id="export-submit">Download</button>
         </div>
         <output id="export-error" role="status" hidden></output>
       </form>
+      <section id="download-result" class="download-result" hidden>
+        <div id="download-track" class="download-track" role="progressbar" aria-label="Download progress"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+        <p id="download-status" role="status" tabindex="-1"></p>
+        <output id="download-folder" class="download-location" aria-label="Download folder" hidden></output>
+        <div id="download-footer" class="export-footer" hidden>
+          <button id="download-done" class="text-button" type="button">Done</button>
+          <button id="download-open" class="export-save" type="button">Open folder</button>
+        </div>
+      </section>
     </dialog>
     <div class="copy-toast" id="copy-toast" role="status" aria-live="polite" hidden>
       <span class="copy-check" aria-hidden="true">✓</span>
@@ -134,7 +169,7 @@
       <output id="notice" role="status">Offline library</output>
       <div class="footer-actions">
         <button class="text-button" id="auto-paste" type="button" aria-pressed="false">Auto-paste off</button>
-        <button class="text-button" id="exports">Exports ↗</button>
+        <button class="text-button" id="exports">Downloads ↗</button>
       </div>
       <span class="resize" id="resize" aria-hidden="true"></span>
     </footer>
